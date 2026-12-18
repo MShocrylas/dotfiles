@@ -268,7 +268,8 @@ map("n", "<leader>hb", function() gs.blame_line({ full = true }) end, { desc = "
 -- Treesitter (main branch: needs the tree-sitter CLI and a C compiler)
 --------------------------------------------------------------------------------
 require("nvim-treesitter").install({
-  "c", "cpp", "cmake", "python", "lua", "vim", "vimdoc", "bash", "json", "yaml", "toml", "markdown", "go", "templ"
+  "c", "cpp", "cmake", "python", "lua", "vim", "vimdoc", "bash", "json", "yaml", "toml", "markdown", "go", "templ",
+  "html"
 })
 vim.api.nvim_create_autocmd("FileType", {
   group = aug,
@@ -305,7 +306,14 @@ vim.lsp.config("lua_ls", {
     },
   },
 })
-vim.lsp.enable({ "clangd", "basedpyright", "lua_ls", "sqruff", "gopls", "templ" })
+local function add_filetypes(server, extra)
+  local ft = vim.list_extend(vim.deepcopy(vim.lsp.config[server].filetypes or {}), extra)
+  vim.lsp.config(server, { filetypes = ft })
+end
+-- add_filetypes("html", { "templ" })
+add_filetypes("emmet_language_server", { "templ" })
+
+vim.lsp.enable({ "clangd", "basedpyright", "lua_ls", "sqruff", "gopls", "templ", "html", "emmet_language_server" })
 
 vim.api.nvim_create_autocmd("LspAttach", {
   group = aug,
@@ -318,6 +326,11 @@ vim.api.nvim_create_autocmd("LspAttach", {
     -- gri implementation, gO symbols, <C-S> signature help (insert).
     lmap("gd", vim.lsp.buf.definition, "Go to definition")
     lmap("<leader>cf", function() vim.lsp.buf.format({ async = true }) end, "Format")
+
+    if client and client.name == "html" and vim.bo[ev.buf].filetype == "templ" then
+      client.server_capabilities.documentFormattingProvider = false
+      client.server_capabilities.documentRangeFormattingProvider = false
+    end
 
     -- jump between header and source
     -- clangd extension, not in Neovim's list of standard LSP methods
